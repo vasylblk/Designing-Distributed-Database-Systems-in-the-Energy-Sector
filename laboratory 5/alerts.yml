@@ -1,0 +1,83 @@
+groups:
+  - name: energy_alerts
+    interval: 15s
+    rules:
+      - alert: АномальнаНапруга
+        expr: abs(energy_voltage_kv - 220) > 10
+        for: 1m
+        labels:
+          severity: critical
+          system: energy
+        annotations:
+          summary: "Виявлено аномальну напругу"
+          description: "Станція {{ $labels.station }} має напругу {{ $value | printf \"%.2f\" }} кВ, що виходить за межі норми (210-230 кВ)"
+
+      - alert: ВідхиленняЧастоти
+        expr: abs(energy_frequency_hz - 50.0) > 0.5
+        for: 1m
+        labels:
+          severity: critical
+          system: energy
+        annotations:
+          summary: "Відхилення частоти мережі"
+          description: "Станція {{ $labels.station }} має частоту {{ $value | printf \"%.2f\" }} Гц (норма 49.5-50.5 Гц)"
+
+      - alert: НизькаПотужність
+        expr: energy_power_mw < 80
+        for: 1m
+        labels:
+          severity: warning
+          system: energy
+        annotations:
+          summary: "Низька потужність генерації"
+          description: "Станція {{ $labels.station }} генерує лише {{ $value | printf \"%.1f\" }} МВт"
+
+      - alert: ВідсутністьДаних
+        expr: up{job="energy-producer"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          system: monitoring
+        annotations:
+          summary: "Producer енергетичних даних не працює"
+          description: "Збір даних з енергетичних станцій зупинено"
+
+      - alert: ВисокийРівеньВоди
+        expr: hydro_water_level_upper_m > 95
+        for: 1m
+        labels:
+          severity: critical
+          system: hydro_cascade
+        annotations:
+          summary: "Високий рівень води (>95 м, ризик паводку)"
+          description: "{{ $labels.station }}: рівень верхнього б'єфа {{ $value | printf \"%.2f\" }} м перевищує 95 м"
+
+      - alert: НизькийРівеньВоди
+        expr: hydro_water_level_upper_m < 75
+        for: 1m
+        labels:
+          severity: warning
+          system: hydro_cascade
+        annotations:
+          summary: "Низький рівень води (<75 м)"
+          description: "{{ $labels.station }}: рівень верхнього б'єфа {{ $value | printf \"%.2f\" }} м нижче 75 м"
+
+      - alert: НекоординованаРобота
+        expr: abs(hydro_flow_diff_m3s) > 200
+        for: 30s
+        labels:
+          severity: warning
+          system: hydro_cascade
+        annotations:
+          summary: "Некоординована робота: різка зміна витрати між сусідніми ГЕС"
+          description: "{{ $labels.station }}: різниця витрати із сусідньою ГЕС становить {{ $value | printf \"%.1f\" }} м3/с"
+
+      - alert: КритичнийДисбаланс
+        expr: (hydro_cascade_inflow_m3s - hydro_cascade_outflow_m3s) > 250
+        for: 1m
+        labels:
+          severity: critical
+          system: hydro_cascade
+        annotations:
+          summary: "Критичний дисбаланс каскаду: приток >>> відтік"
+          description: "Різниця притоку та відтоку по каскаду складає {{ $value | printf \"%.1f\" }} м3/с"
